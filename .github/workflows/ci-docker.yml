@@ -159,7 +159,7 @@ jobs:
       # only-fixed: bloquea solo CVEs critical/high que YA tienen versión corregida.
       # Los CVEs sin parche disponible (p. ej. musl de Alpine) no son accionables.
       - name: Escanear CVEs critical/high
-        uses: docker/scout-action@4bbf17a9da65a7b5497361bb407e88cc9548f69c # v1.28.0
+        uses: docker/scout-action@b265cd48f8a1451d2680815b3e8dc4ed65ee16e7 # v1.30.0
         with:
           command: cves
           image: local://auy1102-pipeline:scan
