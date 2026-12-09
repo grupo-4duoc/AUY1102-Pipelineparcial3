@@ -8,7 +8,7 @@
 # critical/high detectados por Docker Scout) -> node:22-alpine (LTS).
 
 # Etapa 1: Base de construcción y dependencias completas
-FROM node:22-alpine AS builder
+FROM node:26-alpine AS builder
 
 # Actualizar paquetes del sistema Alpine para aplicar parches de seguridad
 RUN apk upgrade --no-cache
@@ -39,7 +39,7 @@ ENV CI=true
 CMD ["npm", "run", "test:unit"]
 
 # Etapa 3: Imagen final optimizada para producción (Publicación en Docker Hub)
-FROM node:22-alpine AS production
+FROM node:26-alpine AS production
 
 # Actualizar paquetes del sistema Alpine para aplicar parches de seguridad
 RUN apk upgrade --no-cache && \
