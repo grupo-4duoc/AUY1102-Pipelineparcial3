@@ -1,14 +1,16 @@
 # =======================================================
-# Pipeline CI/CD completo - AUY1102 Pipeline Parcial 3
+# Pipeline CI/CD completo - AUY1102 Evaluación Final Transversal
 # Parte 1 (Docker y pruebas): Abraham Ravelo
-# Parte 2 (Calidad y seguridad + gates): Simon
+# Parte 2 (Calidad y seguridad + gates): Simón Lagos
+# Parte 4 (Aceptación pre-despliegue y producción): Equipo grupo-4duoc
 #
 # Flujo:
 #   build-test ──> docker-scout ─┐
 #   sonarcloud ──────────────────┤
-#   snyk ────────────────────────┼──> publish (Docker Hub)
-#   ghas (security.yml) ─────────┘
-# Si cualquier job falla, "publish" NO se ejecuta.
+#   snyk ────────────────────────┼──> publish ──> acceptance-tests ──> deploy-production
+#   ghas (security.yml) ─────────┘   (DockerHub)  (5 pruebas HTTP      (Env: production
+#                                                  pre-despliegue)      + aprobación + verificación)
+# Si cualquier gate o prueba de aceptación falla, "deploy-production" queda bloqueado.
 # =======================================================
 name: CI/CD Pipeline - Docker, Calidad y Seguridad
 
@@ -278,10 +280,107 @@ jobs:
           [[ -n "$digest" ]]
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
 
-  deploy-production:
-    name: Producción simulada y aceptación
+  # -----------------------------------------------------
+  # Parte 4 (pre-despliegue): Pruebas de aceptación
+  # Ejecuta las 5 pruebas HTTP sobre un contenedor temporal
+  # con el digest exacto publicado ANTES de solicitar la
+  # autorización manual de production. Si falla, bloquea deploy.
+  # -----------------------------------------------------
+  acceptance-tests:
+    name: Pruebas de aceptación (pre-despliegue)
     needs: publish
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.publish.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DIGEST: ${{ needs.publish.outputs.digest }}
+      CONTAINER: auy1102-acceptance-${{ github.run_id }}-${{ github.run_attempt }}
+      BASE_URL: http://127.0.0.1:3000
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Registrar versión candidata
+        run: |
+          mkdir -p evidence-acceptance
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || exit 1
+          printf 'commit=%s\ndigest=%s\n' "$GITHUB_SHA" "$DIGEST" > evidence-acceptance/version.txt
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Descargar e iniciar contenedor temporal de aceptación
+        env:
+          EXPECTED_ID: ${{ needs.publish.outputs.image_id }}
+          REPOSITORY: ${{ secrets.DOCKERHUB_USERNAME }}/auy1102-pipeline
+        run: |
+          image="$REPOSITORY@$DIGEST"
+          docker pull "$image"
+          actual=$(docker image inspect --format '{{.Id}}' "$image")
+          [[ -n "$EXPECTED_ID" && "$actual" == "$EXPECTED_ID" ]]
+          echo "image_id=$actual" >> evidence-acceptance/version.txt
+          docker run -d --name "$CONTAINER" -p 127.0.0.1:3000:3000 "$image"
+
+      - name: Esperar la disponibilidad del servicio temporal
+        run: |
+          for attempt in {1..30}; do
+            if curl -fsS --max-time 2 "$BASE_URL/health" > /dev/null; then
+              echo "Servicio temporal disponible en intento $attempt" | tee evidence-acceptance/health.txt
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Servicio temporal no disponible" | tee evidence-acceptance/health.txt
+          exit 1
+
+      - name: Ejecutar las 5 pruebas de aceptación
+        shell: bash
+        run: |
+          set -eo pipefail
+          bash scripts/acceptance-tests.sh 2>&1 | tee evidence-acceptance/acceptance.log
+
+      - name: Recoger logs del contenedor temporal
+        if: always()
+        run: |
+          mkdir -p evidence-acceptance
+          if docker container inspect "$CONTAINER" > /dev/null 2>&1; then
+            docker logs --timestamps "$CONTAINER" > evidence-acceptance/container.log 2>&1
+          else
+            echo "Contenedor temporal no creado" > evidence-acceptance/container.log
+          fi
+
+      - name: Eliminar contenedor temporal de aceptación
+        if: always()
+        run: |
+          if docker container inspect "$CONTAINER" > /dev/null 2>&1; then
+            docker rm -f "$CONTAINER"
+          fi
+
+      - name: Guardar evidencias de aceptación
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: acceptance-${{ github.run_id }}-${{ github.run_attempt }}
+          path: evidence-acceptance/
+          if-no-files-found: error
+          retention-days: 14
+
+  # -----------------------------------------------------
+  # Parte 4: Despliegue en entorno de producción simulado
+  # SOLO solicita autorización manual en "production" si
+  # publish y acceptance-tests terminaron en verde.
+  # -----------------------------------------------------
+  deploy-production:
+    name: Despliegue en producción simulada
+    needs: [publish, acceptance-tests]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.publish.result == 'success' && needs.acceptance-tests.result == 'success'
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 10
@@ -290,26 +389,26 @@ jobs:
       CONTAINER: auy1102-${{ github.run_id }}-${{ github.run_attempt }}
       BASE_URL: http://127.0.0.1:3000
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
 
-      - name: Registrar versión
+      - name: Registrar versión desplegada
         run: |
           mkdir -p evidence
           [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || exit 1
           printf 'commit=%s\ndigest=%s\n' "$GITHUB_SHA" "$DIGEST" > evidence/version.txt
 
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22'
 
-      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: Descargar e iniciar la imagen publicada
+      - name: Descargar e iniciar la imagen publicada en producción simulada
         env:
           EXPECTED_ID: ${{ needs.publish.outputs.image_id }}
           REPOSITORY: ${{ secrets.DOCKERHUB_USERNAME }}/auy1102-pipeline
@@ -321,7 +420,7 @@ jobs:
           echo "image_id=$actual" >> evidence/version.txt
           docker run -d --name "$CONTAINER" -p 127.0.0.1:3000:3000 "$image"
 
-      - name: Esperar la disponibilidad del servicio
+      - name: Esperar la disponibilidad del servicio en producción
         run: |
           for attempt in {1..30}; do
             if curl -fsS --max-time 2 "$BASE_URL/health" > /dev/null; then
@@ -333,11 +432,11 @@ jobs:
           echo "Servicio no disponible" | tee evidence/health.txt
           exit 1
 
-      - name: Ejecutar pruebas de aceptación
+      - name: Ejecutar verificaciones posteriores al despliegue
         shell: bash
         run: |
           set -eo pipefail
-          bash scripts/acceptance-tests.sh 2>&1 | tee evidence/acceptance.log
+          bash scripts/acceptance-tests.sh 2>&1 | tee evidence/post-deploy-verification.log
 
       - name: Recoger logs del servicio
         if: always()
