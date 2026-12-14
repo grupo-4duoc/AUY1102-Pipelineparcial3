@@ -68,4 +68,4 @@ USER node
 EXPOSE 3000
 
 # Comando por defecto de ejecución
-CMD ["node", "dist/index.js"]
+CMD ["node", "dist/server.js"]
