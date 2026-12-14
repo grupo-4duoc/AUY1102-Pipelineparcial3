@@ -33,7 +33,6 @@ RUN npm run build
 
 # Etapa 2: Entorno para ejecución de pruebas unitarias dentro del contenedor
 FROM builder AS test
-ENV CI=true
 WORKDIR /usr/src/app
 ENV CI=true
 CMD ["npm", "run", "test:unit"]
