@@ -179,5 +179,3 @@ Fuente consultada en *EFT225_AUY1102_Estudiante.pdf*, instrucciones de las pági
 ## Conclusiones
 
 El hotfix adelantó la detección de errores HTTP a la etapa anterior a la aprobación. El digest permite verificar que ambas etapas usaron la misma imagen. El caso histórico de Gitleaks demuestra cómo una integración puede impedir la publicación y por qué hay que interpretar cada control según su alcance.
-
-**Declaración de uso de IA.** Se utilizó asistencia de IA para preparar código y pruebas, consultar evidencias, ejecutar operaciones autorizadas en GitHub y redactar documentación. Las cuentas citadas identifican las operaciones registradas. Cada integrante debe explicar sus decisiones y validar esta declaración según las instrucciones docentes antes de entregar.
