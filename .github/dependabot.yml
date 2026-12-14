@@ -7,7 +7,7 @@ updates:
     schedule:
       interval: 'daily'
 
-  # Imagen base del Dockerfile (node:18-alpine)
+  # Imagen base del Dockerfile (node:22-alpine)
   - package-ecosystem: 'docker'
     directory: '/'
     target-branch: 'develop'
