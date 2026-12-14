@@ -16,10 +16,10 @@ on:
   push:
     branches:
       - develop
-      - feature/eft-despliegue-continuo
       - main
   pull_request:
     branches:
+      - develop
       - main
   workflow_dispatch:
 
@@ -51,7 +51,7 @@ jobs:
       - name: 5. Ejecutar pruebas unitarias DENTRO del contenedor Docker
         run: |
           echo "Ejecutando pruebas unitarias dentro del contenedor..."
-          docker run --rm auy1102-pipeline:test npm run test:unit
+          docker run --rm auy1102-pipeline:test npm run test:unit -- --passWithNoTests=false
           echo "Pruebas unitarias completadas exitosamente dentro del contenedor."
 
   # -----------------------------------------------------
@@ -76,7 +76,7 @@ jobs:
         run: npm ci --ignore-scripts
 
       - name: Generar cobertura (coverage/lcov.info)
-        run: npm run test:coverage || true
+        run: npm run test:coverage
 
       - name: Análisis SonarCloud y espera del Quality Gate
         uses: SonarSource/sonarqube-scan-action@fd88b7d7ccbaefd23d8f36f73b59db7a3d246602 # v6.0.0
