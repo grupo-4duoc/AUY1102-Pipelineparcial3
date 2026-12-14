@@ -9,7 +9,7 @@ El equipo `grupo-4duoc` implementa el modelo **GitFlow** con cinco tipos de rama
 | Rama | Origen | Destino (PR) | Propósito y reglas de uso |
 | :--- | :--- | :--- | :--- |
 | `main` | Inicial | — | Código estable y productivo. Protegida por el Ruleset `proteger-main` (prohíbe push directo, force push y borrado; exige PR con aprobación y los 7 status checks en verde). Cada versión productiva se etiqueta con SemVer (`v1.0.0`, `v1.0.1`). |
-| `develop` | `main` | `release/*` | Rama de integración continua del equipo. Cada `push` ejecuta los 7 gates y publica la imagen verificada en Docker Hub (`araveloo/auy1102-pipeline`). |
+| `develop` | `main` | `release/*` | Rama de integración continua del equipo. Cada push a develop ejecuta los controles de integración continua aplicables y publica la imagen verificada en Docker Hub si estos aprueban. Los Pull Requests hacia develop y main incorporan adicionalmente Dependency Review, completando los siete controles. |
 | `feature/*` | `develop` | `develop` | Desarrollo aislado de nuevas funcionalidades (ej. `feature/docker-ci-abraham`, `feature/seguridad-simon`, `feature/eft-despliegue-continuo`). Se integra mediante Pull Request con revisión de pares. |
 | `release/*` | `develop` | `main` y `develop` | Estabilización y documentación previa a producción (ej. `release/1.0.0`). Al integrarse en `main` dispara el despliegue a `production` y se marca con tag `v1.0.0`. |
 | `hotfix/*` | `main` | `main` y `develop` | Corrección urgente sobre producción sin arrastrar cambios incompletos de `develop` (ej. `hotfix/1.0.1`). Se integra vía PR a `main` (tag `v1.0.1`) y se sincroniza mediante back-merge a `develop`. |
