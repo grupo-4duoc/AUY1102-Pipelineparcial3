@@ -1,333 +1,183 @@
-# Evaluación Parcial N° 3: Aseguramiento de la Calidad del Software con GitHub y GitHub Actions
+# Evaluación Final Transversal · AUY1102
 
-**Asignatura:** AUY1102 - Ciclo de vida del Software I  
-**Institución:** Duoc UC - Escuela de Informática y Telecomunicaciones  
-**Ponderación:** 40% (100 puntos)  
-**Organización de GitHub:** [grupo-4duoc](https://github.com/grupo-4duoc)  
-**Repositorio de Entrega:** [grupo-4duoc/AUY1102-Pipelineparcial3](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3) (Público)
+**Duoc UC · Ciclo de Vida del Software I**  
+Simón Lagos y Abraham Ravelo · Equipo grupo-4duoc  
+Versión evaluada [v1.0.1](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/releases/tag/v1.0.1) · [Código exacto](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/tree/0ddac04a92641a225167657cf36022ed04c94d30) · Corte del 14 de diciembre de 2026
 
----
+## Evidencias para la evaluación
 
-## 📝 Resumen Ejecutivo
+Para seguir la demostración, abra primero la ejecución definitiva. En los dos jobs de aceptación y producción, expanda el paso 8. Los registros de aprobación de la API requieren acceso a GitHub.
 
-Este proyecto implementa un pipeline **DevSecOps** en GitHub Actions que construye la aplicación TypeScript en Docker, ejecuta las pruebas unitarias dentro del contenedor y publica la imagen en Docker Hub. Antes de publicar, el código y la imagen deben superar **gates de calidad y seguridad**: SonarCloud (Quality Gate), Snyk (dependencias y código), GitHub Advanced Security (CodeQL, Dependency Review y escaneo de secretos con Gitleaks) y Docker Scout (CVEs de la imagen). Si **cualquier gate falla, la imagen no se publica** y un Ruleset impide integrar el Pull Request a `main`. El funcionamiento se demostró con evidencias en dos fases: primero el **bloqueo** del pipeline ante código inseguro, secretos expuestos y vulnerabilidades intencionales (sección 7), y luego la **remediación** de cada hallazgo hasta obtener el pipeline aprobado y la imagen publicada (secciones 8 y 9).
+| Pregunta | Evidencia directa | Qué comprobar |
+|---|---|---|
+| ¿Funcionó el pipeline completo? | [Ejecución 49366661090](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/actions/runs/49366661090) · [Workflow](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/blob/v1.0.1/.github/workflows/ci-docker.yml) | Nueve jobs exitosos y Dependency Review omitido en el push |
+| ¿Qué detectó Gitleaks? | [Ejecución 45571756950](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/actions/runs/45571756950) · [Job exacto](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/actions/runs/45571756950/job/139059851044) | `leaks found: 5` |
+| ¿Qué se bloqueó? | [Publicación omitida](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/actions/runs/45571756950/job/139060975739) · [Captura](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/blob/v1.0.1/docs/evidencias/01-pipeline-bloqueado.jpg) | Fallaron varios controles en esa ejecución |
+| ¿Cómo se corrigió? | [Commit 21cbec8](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/commit/21cbec8) · [PR #15](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/pull/15) | Remediación de código y configuración. Evitar proyectar el diff histórico con datos sensibles |
+| ¿Qué ocurrió después? | [Gitleaks limpio](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/actions/runs/45578212808/job/139081339507) · [Publicación posterior exitosa](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/actions/runs/45591148440/job/139126840539) · [Último escaneo de la versión](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/actions/runs/49366661090/job/151928091851) | El primer escaneo limpio aún tenía otros controles pendientes |
+| ¿Quién revisó la funcionalidad? | [PR #33](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/pull/33) · [Aprobación de Chichu124](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/pull/33#pullrequestreview-6334344156) | Servicio, aceptación, CD e integración en develop |
+| ¿Cómo se liberó 1.0.0? | [PR #34](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/pull/34) · [Aprobación de simlagos](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/pull/34#pullrequestreview-6335312486) · [PR #37](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/pull/37) · [Release](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/releases/tag/v1.0.0) | Release a main y retorno a develop |
+| ¿Qué cambió en 1.0.1? | [PR #38](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/pull/38/files) · [Aprobación de simlagos](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/pull/38#pullrequestreview-6337524770) · [Checks](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/actions/runs/49363925488) · [Release](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/releases/tag/v1.0.1) | Aceptación previa independiente |
+| ¿Se sincronizaron las ramas? | [PR #44](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/pull/44) · [Merge da7efd3](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/commit/da7efd3) · [CI de develop](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/actions/runs/49370681137) | Mismo contenido que main |
+| ¿Qué imagen se publicó? | [Scout](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/actions/runs/49366661090/job/151929233799) · [Publicación](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/actions/runs/49366661090/job/151930418255) · [Docker Hub](https://hub.docker.com/v2/repositories/araveloo/auy1102-pipeline/tags/sha-0ddac04) | Comparar el digest con ambos archivos `version.txt` |
+| ¿Pasaron las pruebas previas? | [Aceptación, paso 8](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/actions/runs/49366661090/job/151930684225#step:8:1) · [ZIP de aceptación](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/actions/runs/49366661090/artifacts/16797452537) | 5 aprobadas, 0 fallidas |
+| ¿Quién autorizó production? | [Historial de aprobación de la API](https://api.github.com/repos/grupo-4duoc/AUY1102-Pipelineparcial3/actions/runs/49366661090/approvals) · [Resumen de Actions](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/actions/runs/49366661090) | `Chichu124`, `approved`, `production` |
+| ¿Funcionó el despliegue? | [Producción](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/actions/runs/49366661090/job/151930891295) · [Verificaciones posteriores](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/actions/runs/49366661090/job/151930891295#step:8:1) · [Limpieza](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/actions/runs/49366661090/job/151930891295#step:10:1) · [ZIP de producción](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/actions/runs/49366661090/artifacts/16798524285) | 5 aprobadas, 0 fallidas y contenedor eliminado |
 
----
+**Consulta sin depender de los ZIP.** Los artefactos tienen retención limitada. [Anexo de resultados y comprobaciones](docs/RESULTADOS_EFT.md) · [Informe original de la Evaluación Parcial 3](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/blob/v1.0.1/README.md) · [Galería histórica](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/tree/v1.0.1/docs/evidencias). Los enlaces a la versión original conservan el contexto de las evaluaciones anteriores.
 
-## 👥 Equipo de Trabajo y Distribución de Responsabilidades
+**Índice** · [Objetivo y equipo](#objetivo-y-equipo) · [Aplicación](#aplicación-http) · [GitFlow](#gitflow-y-versionamiento) · [Pipeline](#pipeline-cicd) · [Controles](#calidad-y-seguridad) · [Despliegue](#publicación-y-despliegue) · [Pauta](#matriz-de-la-pauta) · [Límites](#limitaciones-y-mejoras) · [Conclusiones](#conclusiones)
 
-| Estudiante | Rol / Parte Asignada | Responsabilidades Principales |
-| :--- | :--- | :--- |
-| **Abraham Ravelo** | **Parte 1:** Automatización con GitHub Actions y Docker | • Creación y optimización de `Dockerfile` multi-stage.<br>• Pipeline de CI/CD para build de imágenes Docker.<br>• Ejecución de pruebas unitarias **dentro** del contenedor.<br>• Publicación automática a Docker Hub con credenciales seguras.<br>• Configuración de eventos y ramas (`develop` y `main`). |
-| **Simón Lagos** | **Parte 2:** Análisis de Código y Seguridad (DevSecOps) | • Integración de SonarCloud para análisis estático (SAST).<br>• Integración de Snyk para vulnerabilidades en dependencias.<br>• Configuración de GitHub Advanced Security (GHAS / Secret Scanning / CodeQL).<br>• Escaneo de imágenes con Docker Scout.<br>• Configuración de Quality & Security Gates. |
+## Objetivo y equipo
 
----
+Automatizar la entrega de una biblioteca TypeScript expuesta mediante HTTP. El objetivo es detectar errores antes de publicar, probar la imagen que se va a desplegar y dejar evidencia de la decisión humana de producción.
 
-## 📐 1. Arquitectura del Pipeline de CI/CD
+**Resumen ejecutivo.** En `0ddac04`, GitHub Actions ejecutó 59 pruebas unitarias, publicó la imagen tras superar los controles aplicables y validó cinco respuestas HTTP. Abraham autorizó el despliegue tras la integración de Simón. En un segundo runner se descargó la misma imagen y se repitieron las cinco verificaciones con éxito. La producción simulada terminó al eliminar el contenedor.
 
-El pipeline implementa una estrategia de integración y entrega continua (CI/CD) con mentalidad **DevSecOps**, asegurando que ninguna versión de software llegue a producción sin haber validado su funcionalidad, calidad y seguridad.
+| Integrante | Contribuciones verificables |
+|---|---|
+| Simón Lagos · `simlagos` | [Controles DevSecOps](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/commit/208ef0f), [remediación](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/commit/21cbec8), [servidor y pruebas](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/commit/a9d8b10), [automatización inicial de CD](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/commit/d7ec6b9), [validación de PR a develop](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/commit/0cff1e7). Revisó e integró #34 y #38. |
+| Abraham Ravelo · `Chichu124` | [Docker y CI inicial](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/commit/6d44519), revisión e integración de #33, [documentación de release](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/commit/e7c5820), [aceptación previa](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/commit/6595ad2), publicación de ambas Releases, autorización de producción en 1.0.1 y sincronizaciones #37 y #44. |
 
-Los **gates de calidad y seguridad se ejecutan ANTES de publicar**. El job `Publicar en Docker Hub` declara `needs` hacia todos los demás jobs: si cualquiera falla, la imagen **no se publica**. Además, la publicación solo ocurre en `push` a `develop` (o ejecución manual); en un Pull Request a `main` se ejecutan todos los gates, pero no se publica.
+## Aplicación HTTP
+
+[El servidor](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/blob/v1.0.1/src/server.ts) usa `node:http`. La función `createAppServer()` permite crear una instancia para pruebas sin abrir un puerto al importar el módulo. El ejecutable `dist/server.js` escucha en `0.0.0.0:3000`. Para comparar, valida dos valores finitos y usa una subclase de `NumberValueObject` de la biblioteca original.
+
+| Solicitud | Contrato |
+|---|---|
+| `GET /` | 200 y nombre de la aplicación |
+| `GET /health` | 200 y estado `ok` |
+| `GET /compare?a=10&b=5` | 200, operandos y resultados de mayor, menor e igualdad |
+| Parámetro ausente, vacío, inválido o no finito | 400 |
+| Ruta desconocida o método no admitido | 404 o 405, respectivamente |
+
+### Reproducción local con Docker
+
+Desde la raíz, con Docker, Bash y Node.js 22 disponibles, ejecutar en una terminal de pruebas con el puerto 3000 libre.
+
+```bash
+set -e
+docker build --target test -t auy1102:test .
+docker run --rm auy1102:test npm run test:unit -- --passWithNoTests=false
+docker build --target production -t auy1102:local .
+(
+  id=$(docker run -d -p 127.0.0.1:3000:3000 auy1102:local)
+  trap 'docker rm -f "$id" >/dev/null' EXIT
+  curl -fsS --retry 15 --retry-connrefused --retry-delay 1 http://127.0.0.1:3000/health
+  BASE_URL=http://127.0.0.1:3000 bash scripts/acceptance-tests.sh
+)
+```
+
+Esta guía reconstruye la copia local. Para reproducir la versión publicada, usar la referencia por digest indicada más abajo.
+
+## GitFlow y versionamiento
+
+| Rama | Uso y recorrido verificado |
+|---|---|
+| `feature/eft-despliegue-continuo` | Aislar la funcionalidad desde `develop` y devolverla por #33. |
+| `develop` | Integrar trabajo y recibir las sincronizaciones de `main` por #37 y #44. |
+| `release/1.0.0` | Estabilizar la versión desde `develop` e integrarla en `main` por #34. |
+| `main` | Mantener versiones estables y disparar el flujo de producción. |
+| `hotfix/1.0.1` | Corregir desde `main` el orden de aceptación por #38 y propagar la corrección a `develop`. |
+
+SemVer distingue cambios incompatibles (MAJOR), funcionalidad compatible (MINOR) y correcciones compatibles (PATCH). La [v1.0.0](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/commit/b72d865) ejecutaba aceptación después de autorizar producción. La [v1.0.1](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/commit/0ddac04) corrige el orden sin cambiar el contrato HTTP. El número de parche corresponde al tag Git y a la Release. `package.json` conserva `1.0.0`.
+
+Conventional Commits identifica la intención mediante tipo, ámbito opcional y descripción. Ejemplos reales son [`feat`](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/commit/a9d8b10), [`ci`](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/commit/0cff1e7), [`docs`](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/commit/a14269c) y [`fix(cd)`](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/commit/6595ad2). Los merges conservan los commits de cada integrante. La configuración [`.releaserc`](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/blob/v1.0.1/.releaserc) apunta a `stable`. Las Releases verificadas fueron publicadas por `Chichu124` y no se atribuyen a Semantic Release.
+
+### Revisión y protección
+
+El [ruleset proteger-main](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/settings/rules/28054657) activo exige PR, una aprobación y los siete controles indicados abajo. Bloquea eliminación y actualización forzada. En #33 y #38 los integrantes intercambiaron los papeles de autor y revisor. En #37 y #44 la API no mostró revisiones aprobatorias. `develop` figura sin protección, aunque recibe validaciones de CI. [Detalle del flujo](docs/BRANCHING_Y_DESPLIEGUE.md).
+
+## Pipeline CI/CD
+
+[Workflow principal](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/blob/v1.0.1/.github/workflows/ci-docker.yml) · [Seguridad reutilizable](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/blob/v1.0.1/.github/workflows/security.yml) · [Dockerfile](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/blob/v1.0.1/Dockerfile)
+
+El Dockerfile utiliza Node 22 Alpine. `builder` instala con `npm ci --ignore-scripts` y compila TypeScript. `test` hereda la compilación y ejecuta Jest. `production` instala con `--omit=dev --ignore-scripts`, copia `dist`, usa el usuario `node` y arranca `node dist/server.js`.
 
 ```mermaid
 flowchart TD
-    subgraph Triggers ["🚀 Disparadores (ci-docker.yml)"]
-        T1["Push a 'develop'"]
-        T2["Pull Request a 'main'"]
-        T3["workflow_dispatch (manual)"]
-    end
-
-    subgraph Parte1 ["📦 Parte 1: Docker y CI (Abraham Ravelo)"]
-        BT["Build y Pruebas en Contenedor<br/>(docker build --target test + npm run test:unit)"]
-    end
-
-    subgraph Parte2 ["🛡️ Parte 2: Gates de Calidad y Seguridad (Simón Lagos)"]
-        SONAR["SonarCloud<br/>(Quality Gate)"]
-        SNYK["Snyk<br/>(snyk test + snyk code test)"]
-        subgraph GHAS ["GHAS - security.yml (workflow reutilizable)"]
-            CODEQL["CodeQL"]
-            DR["Dependency Review<br/>(solo en PR)"]
-            GL["Gitleaks<br/>(secretos)"]
-        end
-        SCOUT["Docker Scout<br/>(imagen target production)"]
-    end
-
-    T1 & T2 & T3 --> BT
-    T1 & T2 & T3 --> SONAR
-    T1 & T2 & T3 --> SNYK
-    T1 & T2 & T3 --> GHAS
-    BT --> SCOUT
-
-    BT & SONAR & SNYK & GHAS & SCOUT --> QG{"¿Todos los gates<br/>en verde?"}
-    QG -->|"No"| BLOCK["❌ No se publica<br/>PR a main bloqueado por Ruleset"]
-    QG -->|"Sí + push a develop"| PUB["🐳 Publicar en Docker Hub<br/>(needs: todos los jobs)"]
-    QG -->|"Sí + PR a main"| MERGE["✅ PR habilitado para merge"]
+  E["PR o push a develop o main / ejecución manual"] --> T["Imagen test y Jest"]
+  E --> Q["SonarCloud"]
+  E --> S["Snyk"]
+  E --> H["CodeQL y Gitleaks. Dependency Review solo en PR"]
+  T --> D["Imagen production y Docker Scout"]
+  D --> C{"¿Aprobaron los controles aplicables?"}
+  Q --> C
+  S --> C
+  H --> C
+  C -->|Fallo| X["Sin publicación ni despliegue"]
+  C -->|PR aprobado| Y["Fin de la validación del PR"]
+  C -->|Push o manual en main o develop con éxito| P["Publicar imagen verificada y obtener digest"]
+  P -->|Solo push a main| A["Descargar por digest y probar en contenedor temporal"]
+  A -->|Fallo| F["Guardar evidencia y bloquear producción"]
+  A -->|Cinco pruebas aprobadas| M{"Revisión manual de production"}
+  M -->|Autorizada| Z["Desplegar el mismo digest en otro runner"]
+  Z --> V["Repetir pruebas, guardar logs y limpiar"]
 ```
 
----
+La CI ofrece resultados al equipo en cada integración. Los PR no publican ni despliegan. Los pushes a `develop` y las ejecuciones manuales elegibles terminan tras publicar. Solo un push a `main` puede avanzar desde publicación hacia aceptación y producción. La espera humana separa la entrega de la autorización efectiva.
 
-## 🐳 2. Detalle de Implementación: Parte 1 (Abraham Ravelo)
+## Calidad y seguridad
 
-### 2.1. Dockerfile Multi-Etapa (`Dockerfile`)
-Se diseñó un `Dockerfile` optimizado siguiendo las mejores prácticas de la industria y consideraciones éticas de seguridad:
+| Control obligatorio en PR a main | Qué evalúa y cuándo bloquea | Evidencia |
+|---|---|---|
+| Build y pruebas unitarias | Jest dentro del contenedor. `--passWithNoTests=false` exige pruebas reales. | [59 pruebas en 13 suites](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/actions/runs/49366661090/job/151928091954#step:6:1) |
+| SonarCloud | Análisis estático de `src` y resultados LCOV de Jest. Espera el Quality Gate hasta 300 s. Se usó el servicio cloud de Sonar, sin instancia local de SonarQube. | [Quality Gate aprobado](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/actions/runs/49366661090/job/151928092027) |
+| Snyk | `snyk test` analiza dependencias y `snyk code test` analiza código. Ambos usan umbral alto. El segundo puede ejecutarse tras fallar el primero sin anular el fallo. | [Resultados](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/actions/runs/49366661090/job/151928091291) |
+| CodeQL | Analiza JavaScript y TypeScript. El workflow inspecciona el SARIF y bloquea hallazgos con `security-severity` de 7 o más. | [Análisis](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/actions/runs/49366661090/job/151928092093) |
+| Gitleaks | Examina los archivos del checkout con `dir`, oculta valores y sale con código 1 ante detecciones. El alcance excluye una revisión completa de commits históricos. | [Escaneo limpio](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/actions/runs/49366661090/job/151928091851) |
+| Dependency Review | Evalúa cambios de dependencias en PR con umbral alto. En el push definitivo se omitió. | [PR #38 aprobado](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/actions/runs/49363925488/job/151918276677) · [Omisión en main](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/actions/runs/49366661090/job/151928095068) |
+| Docker Scout | Revisa la imagen de producción y bloquea CVE altas o críticas con corrección disponible. Quedan fuera del bloqueo las que aún carecen de parche. | [Escaneo de imagen](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/actions/runs/49366661090/job/151929233799) |
 
-1. **Etapa 1 (`builder`):** Basada en `node:22-alpine` para minimizar el tamaño de la imagen y reducir la superficie de ataque frente a vulnerabilidades. Instala todas las dependencias necesarias (`npm ci --ignore-scripts`) y compila el proyecto TypeScript generando los artefactos en `dist/`.
-2. **Etapa 2 (`test`):** Diseñada específicamente para la ejecución de pruebas unitarias dentro del entorno aislado del contenedor (`npm run test:unit`).
-3. **Etapa 3 (`production`):** Basada en `node:22-alpine`. Contiene únicamente las dependencias de producción (`npm ci --omit=dev --ignore-scripts`) y los archivos compilados en `dist/`. Además, incorpora la instrucción **`USER node`** para evitar la ejecución del contenedor como usuario `root` (principio ético de mínimo privilegio).
+**Cobertura global de Jest.** El informe de la ejecución definitiva muestra 95,87 % de sentencias, 86,66 % de ramas, 100 % de funciones y 95,78 % de líneas. Son métricas de ejecución de código. El resultado del Quality Gate se comprueba independientemente en el log de SonarCloud.
 
-### 2.2. Archivo `.dockerignore`
-Se configuró para excluir archivos sensibles y temporales:
-- `node_modules` (evita conflictos de arquitectura).
-- `credentials.yml` (garantiza que secretos nunca queden embebidos en las capas de Docker).
-- `.git`, `.github`, `coverage` y documentación.
+**Dependabot.** La [configuración](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/blob/v1.0.1/.github/dependabot.yml) programa revisiones diarias de npm y semanales de Docker y GitHub Actions, dirigidas a `develop`. Las [alertas de seguridad](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/security/dependabot) y las propuestas de actualización requieren evaluación y seguimiento.
 
-### 2.3. Pipeline en GitHub Actions (`.github/workflows/ci-docker.yml`)
-El flujo automatiza de extremo a extremo:
-- **Disparadores específicos:**
-  - `push` a la rama `develop`.
-  - `pull_request` a la rama `main`.
-  - `workflow_dispatch` (ejecución manual).
-- **Ejecución de pruebas dentro del contenedor:**
-  ```bash
-  docker build --target test -t auy1102-pipeline:test .
-  docker run --rm auy1102-pipeline:test npm run test:unit
-  ```
-  Si alguna prueba falla, el contenedor retorna un código de salida distinto de 0 y GitHub Actions interrumpe el flujo, impidiendo que código defectuoso se publique.
-- **Publicación a Docker Hub:**
-  - Se utiliza `docker/login-action@v3` autenticando mediante variables de entorno seguras (`DOCKERHUB_USERNAME` y `DOCKERHUB_TOKEN`).
-  - La imagen se etiqueta dinámicamente con `latest`, el hash corto del commit (`sha`) y la rama correspondiente.
-  - La imagen queda disponible en: `https://hub.docker.com/r/araveloo/auy1102-pipeline`.
+**Caso histórico de seguridad.** En `bf94adc` Gitleaks informó cinco hallazgos y varios controles fallaron. La publicación quedó omitida. El equipo retiró datos incrustados y trasladó la lectura de credenciales a variables de entorno. Tras integrar la remediación en `7876b32`, Gitleaks informó `no leaks found`. [La publicación aún se omitió](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/actions/runs/45578212808/job/139082456970). La secuencia demuestra que corregir un solo control no basta. No hay evidencia de revocación de las credenciales históricas.
 
----
+## Publicación y despliegue
 
-## 🛡️ 3. Detalle de Implementación: Parte 2 (Simón Lagos)
+El job de Scout guarda la imagen analizada. `publish` restaura ese archivo, comprueba el ID y publica sin reconstruir. El tag `sha-0ddac04` facilita la búsqueda. Los dos jobs siguientes usan esta referencia exacta:
 
-La Parte 2 convierte el pipeline de la Parte 1 en un pipeline **DevSecOps con gates**: cada herramienta de calidad o seguridad es un job independiente que debe terminar en verde para que la imagen se publique en Docker Hub y para que un Pull Request pueda integrarse a `main`.
-
-### 3.1. Archivos de la Parte 2
-
-| Archivo | Propósito |
-| :--- | :--- |
-| `.github/workflows/ci-docker.yml` | Pipeline principal. Se dispara con `push` a `develop`, `pull_request` a `main` y `workflow_dispatch`. Contiene los jobs de build/pruebas, SonarCloud, Snyk, GHAS, Docker Scout y la publicación con `needs` hacia todos. |
-| `.github/workflows/security.yml` | Workflow **reutilizable** (`on: workflow_call`) con los controles de GitHub Advanced Security: CodeQL, Dependency Review y escaneo de secretos con Gitleaks. Se invoca desde el job `ghas` de `ci-docker.yml`. |
-| `sonar-project.properties` | Configuración de SonarCloud: organización `sinnada`, proyecto `sinnada_AUY1102-Pipelineparcial3`, código en `src/`, pruebas en `test/` y cobertura desde `coverage/lcov.info`. |
-| `.github/dependabot.yml` | Actualizaciones automáticas de dependencias para **npm**, **docker** (imagen base del `Dockerfile`) y **github-actions**, con PRs dirigidos a `develop`. |
-
-Los workflows originales de la plantilla (`codeql.yml`, `pull_request.yml` y `reusable-workflow.yml`) se conservaron como **legado**: se actualizaron (Node 22, actions v4, CodeQL v4) y quedaron solo con `workflow_dispatch`, para no duplicar análisis con el pipeline principal.
-
-### 3.2. Jobs del pipeline: qué analizan y cuándo fallan
-
-| Job (check en GitHub) | Herramienta | Qué analiza | Cuándo falla (gate) |
-| :--- | :--- | :--- | :--- |
-| `Build y Pruebas en Contenedor` | Docker + Jest | Construye la imagen `target: test` y ejecuta `npm run test:unit` dentro del contenedor (Parte 1). | Si alguna prueba unitaria falla. |
-| `SonarCloud (Quality Gate)` | SonarCloud (`SonarSource/sonarqube-scan-action` v6) | Calidad del código (bugs, vulnerabilidades, *code smells*, duplicación) y **cobertura** de pruebas generada con `npm run test:coverage`. | Si el Quality Gate **"Sonar way"** queda en *Failed* (por ejemplo, cobertura < 80% en código nuevo o issues de seguridad). Se usa `-Dsonar.qualitygate.wait=true` para que el job espere el veredicto. |
-| `Snyk (dependencias y código)` | Snyk (`snyk/actions/node`) | **SCA:** `snyk test` revisa las librerías de `package.json`/`package-lock.json`. **SAST:** `snyk code test` revisa el código fuente. | Si cualquiera de los dos encuentra hallazgos de severidad **high o critical** (`--severity-threshold=high`). |
-| `GHAS / CodeQL (javascript-typescript)` | CodeQL (`github/codeql-action@v4`, consultas `security-extended`) | Análisis semántico del código TypeScript (inyecciones, XSS, logging de datos sensibles, etc.). Publica las alertas en *Security → Code scanning*. | Un paso propio lee el SARIF y falla si hay hallazgos con `security-severity >= 7.0` (**high/critical**). |
-| `GHAS / Dependency Review` | `actions/dependency-review-action@v4` | Compara las dependencias que **agrega o modifica** un Pull Request contra la rama destino. Solo corre en `pull_request`. | Si el PR introduce una dependencia con vulnerabilidad **high o superior** (`fail-on-severity: high`). |
-| `GHAS / Escaneo de secretos (Gitleaks)` | Gitleaks (imagen Docker oficial) | Busca tokens, API keys y credenciales en los archivos del repositorio. Complementa el *Secret Scanning* y *Push Protection* nativos de GitHub. | Si encuentra al menos un secreto (`--exit-code 1`). |
-| `Docker Scout (imagen production)` | `docker/scout-action` | Construye la imagen `target: production` (sin publicarla) y analiza los CVEs de sus paquetes de sistema y de Node.js. | Si existen CVEs **critical o high con arreglo disponible** (`only-severities: critical,high`, `only-fixed: true`, `exit-code: true`). |
-| `Publicar en Docker Hub` | `docker/build-push-action` | Publica la imagen `production` con tags `latest`, `sha-xxxxxxx` y nombre de rama. | Tiene `needs` hacia **todos** los jobs anteriores: si uno falla, este job se omite. Solo se ejecuta en `push` a `develop` o manualmente. |
-
-### 3.3. Dependabot
-Además de abrir PRs de actualización, Dependabot genera **alertas** en *Security → Dependabot* cuando una dependencia del `package-lock.json` tiene una vulnerabilidad conocida. Se amplió su configuración a los ecosistemas `docker` y `github-actions` para mantener actualizada la imagen base y las versiones de las actions.
-
-### 3.4. Protección de la rama `main` (Ruleset)
-Se creó el Ruleset **`proteger-main`** (Settings → Rules → Rulesets) sobre la rama `main`, que exige Pull Request y los **7 checks** del pipeline como *required status checks*:
-
-1. `Build y Pruebas en Contenedor`
-2. `SonarCloud (Quality Gate)`
-3. `Snyk (dependencias y código)`
-4. `Docker Scout (imagen production)`
-5. `GHAS / CodeQL (javascript-typescript)`
-6. `GHAS / Escaneo de secretos (Gitleaks)`
-7. `GHAS / Dependency Review`
-
-Con esto, un Pull Request con problemas de calidad o seguridad **no se puede mergear** a `main`.
-
-### 3.5. Secrets utilizados
-| Secret | Uso |
-| :--- | :--- |
-| `SONAR_TOKEN` | Autenticación con SonarCloud. |
-| `SNYK_TOKEN` | Autenticación con Snyk. |
-| `DOCKERHUB_USERNAME` | Usuario de Docker Hub (Docker Scout y publicación). |
-| `DOCKERHUB_TOKEN` | Access token de Docker Hub (Read & Write). |
-
-Se eliminó el usuario de respaldo hardcodeado del pipeline original: la publicación usa **exclusivamente** los secrets del repositorio y falla explícitamente si no están configurados.
-
----
-
-## 📋 4. Matriz de Cumplimiento de la Rúbrica de Evaluación
-
-| Indicador de Evaluación | Ponderación | Aspecto Evaluado | Cómo se cumple en el Proyecto |
-| :--- | :---: | :--- | :--- |
-| **IE4.1.1** | **33%** | Reconoce componentes de CI/CD, manteniendo integridad del código y respetando consideraciones éticas. | • Uso de `USER node` en Dockerfile (principio de menor privilegio).<br>• Secretos protegidos en GitHub Secrets (sin hardcoding de credenciales).<br>• Archivo `.dockerignore` previniendo fuga de información.<br>• Integridad garantizada mediante pruebas unitarias previas al push. |
-| **IE4.2.1** | **33%** | Diseña pipelines de CI/CD, garantizando calidad y entrega continua para compilación, prueba y despliegue ágil. | • Definición clara de triggers para `develop` (desarrollo ágil) y `main` (despliegue productivo).<br>• Flujo multi-etapa con targets independientes de test y producción.<br>• Versionamiento automático por tags y commit SHA. |
-| **IE4.3.1** | **34%** | Implementa pipelines de CI/CD para automatizar compilación, prueba y despliegue de software en desarrollo ágil. | • Workflow `.github/workflows/ci-docker.yml` completamente operativo.<br>• Ejecución real de tests unitarios dentro del contenedor Docker.<br>• Publicación automática y funcional en Docker Hub (`araveloo/auy1102-pipeline`). |
-
----
-
-## 🛠️ 5. Guía de Ejecución y Pruebas Locales
-
-### Prerrequisitos
-- Node.js >= 22.x
-- Docker Engine / Docker Desktop
-
-### Comandos de Construcción y Prueba
-```bash
-# 1. Clonar el repositorio
-git clone https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3.git
-cd AUY1102-Pipelineparcial3
-
-# 2. Construir la imagen Docker para pruebas
-docker build --target test -t auy1102-pipeline:test .
-
-# 3. Ejecutar las pruebas unitarias DENTRO del contenedor
-docker run --rm auy1102-pipeline:test npm run test:unit
-
-# 4. Construir la imagen final de producción
-docker build --target production -t auy1102-pipeline:prod .
-
-# 5. Ejecutar la aplicación en contenedor
-docker run -d -p 3000:3000 --name auy1102-app auy1102-pipeline:prod
+```text
+araveloo/auy1102-pipeline@sha256:cfc821baf8d616b940c27b34a1dd6b657539cae227016779f9ed038185841d90
 ```
 
----
+1. **Aceptación previa.** `acceptance-tests` depende de `publish`. Descarga por digest, compara el ID con el de la imagen analizada, levanta un contenedor temporal sobre loopback y espera `GET /health`. El [script compartido](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/blob/v1.0.1/scripts/acceptance-tests.sh) valida estado, tipo de contenido y JSON exacto. `pipefail` conserva el error al guardar la salida con `tee`.
+2. **Autorización.** `deploy-production` exige éxito de `publish` y `acceptance-tests`. GitHub solicita revisión del environment `production`, limitado a `main`. Simón integró #38 y Abraham autorizó esta ejecución. Los revisores configurados eran `Chichu124`, `simlagos` y `sinnada`.
+3. **Producción simulada.** Otro runner descarga el mismo digest y valida el ID. Inicia un contenedor nuevo, espera disponibilidad y repite las cinco verificaciones. Los pasos de logs, limpieza y carga de evidencias usan `always()`. Los dos contenedores se eliminaron al terminar.
 
-## 📸 6. Registro de Evidencias de Ejecución (Parte 1 - Abraham Ravelo)
+| Caso HTTP | Estado esperado | Antes | Después |
+|---|---:|---|---|
+| `GET /health` | 200 | Aprobado | Aprobado |
+| `GET /` | 200 | Aprobado | Aprobado |
+| `GET /compare?a=10&b=5` | 200 | Aprobado | Aprobado |
+| `GET /compare?a=abc&b=5` | 400 | Aprobado | Aprobado |
+| `GET /missing` | 404 | Aprobado | Aprobado |
 
-### 6.1. Evidencia 1: Construcción y Pruebas Unitarias DENTRO del Contenedor en GitHub Actions
-Ejecución exitosa del workflow `CI/CD Pipeline - Docker y Pruebas Unitarias (Parte 1 - Abraham Ravelo)` (Run #4). Se evidencia la compilación de TypeScript y la ejecución de las **10 suites de prueba y 18 pruebas unitarias** pasando al 100% dentro del contenedor Docker aislado:
+## Matriz de la pauta
 
-![Evidencia 1 - GitHub Actions Job](img/evidencia-1-actions-job.png)
+Fuente consultada en *EFT225_AUY1102_Estudiante.pdf*, instrucciones de las páginas 3 a 5 e indicadores de las páginas 6 a 9. El encargo pondera 35 % y la presentación 65 % dentro de la evaluación. La matriz orienta la demostración y no asigna calificación.
 
----
+| Instrucción | Evidencia | Alcance |
+|---|---|---|
+| Parte 1. Configurar cinco tipos de rama, explicar su propósito y demostrar feature y hotfix mediante PR | [GitFlow](#gitflow-y-versionamiento), #33, #34, #37, #38, #44 | Recorrido comprobado. Protección desigual entre ramas. |
+| Parte 2. Dockerfile, construcción, pruebas internas y publicación condicionada. Push a develop y PR a main | [CI de develop](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/actions/runs/49370681137), [PR a main](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/actions/runs/49363925488), [publicación](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/actions/runs/49366661090/job/151930418255) | Eventos verificados. El PR solo valida. |
+| Parte 3. Análisis estático, dependencias, secretos y bloqueo por calidad o seguridad | [Controles](#calidad-y-seguridad) y [fallo histórico](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/actions/runs/45571756950) | SonarCloud y herramientas de seguridad verificadas. La evidencia de uso no acredita por sí sola una licencia de GHAS ni todos sus servicios nativos. |
+| Parte 4. Producción simulada, aceptación previa y revisión | [Aceptación](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/actions/runs/49366661090/job/151930684225), [autorización](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/actions/runs/49366661090), [producción](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/actions/runs/49366661090/job/151930891295) | Secuencia exitosa demostrada. Fallo de aceptación evaluado por código. |
+| Entrega del repositorio semestral y decisiones detalladas en commits | [Historial](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/commits/v1.0.1/) y [documentación anterior](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/blob/v1.0.1/README.md) | Hay trazabilidad. No se acredita detalle exhaustivo en cada mensaje histórico. |
+| Presentación desde Git y demostración de pipelines sin PowerPoint ni Word | [Recorrido por indicador](docs/RESULTADOS_EFT.md#guía-de-defensa) | Pendiente de demostración y respuestas personales. |
 
-### 6.2. Evidencia 2: Publicación Automática en Docker Hub
-Visualización del repositorio público [`araveloo/auy1102-pipeline`](https://hub.docker.com/r/araveloo/auy1102-pipeline) en Docker Hub, con las imágenes publicadas bajo la arquitectura `linux/amd64` (45.34 MB) y las etiquetas automáticas generadas por el pipeline:
-- `latest`
-- `develop`
-- `sha-004d93c`
+## Limitaciones y mejoras
 
-![Evidencia 2 - Docker Hub Tags](img/evidencia-2-dockerhub-tags.png)
+- **Dependencias.** `npm audit` registró 99 vulnerabilidades con desarrollo y 0 con `--omit=dev`. Dependabot registró 74 alertas abiertas de desarrollo. [Desglose y alcance](docs/RESULTADOS_EFT.md#riesgo-residual). Priorizar las críticas y altas y repetir CI después de cada actualización.
+- **Gobernanza.** `develop` carece de protección. En `production`, `prevent_self_review=false` y `can_admins_bypass=true`. La separación se observó en esta ejecución. Para exigirla de forma sistemática, proteger `develop`, impedir autoaprobación y restringir el bypass.
+- **Secretos.** Verificar rotación o revocación con los responsables y revisar el historial completo con resultados redactados. Eliminar un dato del código actual no revoca su acceso.
+- **Pruebas.** No se identificó una prueba específica de estrés ni una ejecución con aceptación fallida. Validar el caso negativo en un entorno aislado y conservar el job de producción omitido. La repetición HTTP cubre regresión de cinco contratos concretos.
+- **Operación.** El runner es efímero. No se demostró disponibilidad sostenida, escalabilidad ni un servidor permanente. Alinear la estrategia de Semantic Release con las ramas reales antes de automatizar versiones.
 
----
+## Conclusiones
 
-### 6.3. Evidencia 3: Pull Request a `main` con Verificación de Checks (All Checks Passed)
-Vista del [Pull Request #1 (`develop` → `main`)](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/pull/1). Se comprueba el cumplimiento del requisito de activación en Pull Requests a la rama `main`, mostrando **"All checks have passed" (2/2 checks exitosos)**:
+El hotfix adelantó la detección de errores HTTP a la etapa anterior a la aprobación. El digest permite verificar que ambas etapas usaron la misma imagen. El caso histórico de Gitleaks demuestra cómo una integración puede impedir la publicación y por qué hay que interpretar cada control según su alcance.
 
-![Evidencia 3 - Pull Request Checks](img/evidencia-3-pr-checks.png)
-
----
-
-### 6.4. Evidencia 4: Gestión Ética y Segura de Credenciales (GitHub Secrets)
-Configuración de secretos en el repositorio (`DOCKERHUB_USERNAME` y `DOCKERHUB_TOKEN`), garantizando el resguardo de accesos y la ausencia de contraseñas en texto plano dentro del código fuente (principio ético de seguridad):
-
-![Evidencia 4 - GitHub Secrets](img/evidencia-4-github-secrets.png)
-
----
-
-## 🚨 7. Evidencia del Bloqueo (Parte 2 - Simón Lagos)
-
-Para demostrar que los gates funcionan, el repositorio contenía **a propósito** código inseguro (`src/quality/`), secretos expuestos (`credentials.yml`, `.npmrc`, `src/index.ts`), dependencias vulnerables y una imagen base sin soporte (`node:18-alpine`). Las siguientes capturas muestran cómo el pipeline **detectó y bloqueó** cada problema.
-
-### 7.1. Pipeline bloqueado (no se publica en Docker Hub)
-Ejecución del pipeline tras un `push` a `develop`. Las pruebas unitarias pasan, pero fallan SonarCloud, Snyk, CodeQL, Gitleaks y Docker Scout. Como consecuencia, el job **`Publicar en Docker Hub` queda omitido** (*skipped*) gracias a los `needs`: ninguna imagen insegura llega a Docker Hub.
-
-![01 - Pipeline bloqueado](docs/evidencias/01-pipeline-bloqueado.jpg)
-
-### 7.2. SonarCloud: Quality Gate *Failed*
-El Quality Gate **"Sonar way"** de la rama `develop` queda en **Failed**: 21 issues de seguridad (calificación C) y una cobertura de solo **39.6%**, inferior al 80% exigido para código nuevo.
-
-![02 - SonarCloud Quality Gate](docs/evidencias/02-sonarcloud-quality-gate.jpg)
-
-### 7.3. Snyk Code: 2 hallazgos HIGH
-`snyk code test` reporta **2 vulnerabilidades HIGH**: un secreto hardcodeado en `src/index.ts` (línea 3) y una *Server-Side Template Injection* en `src/quality/insecure-1-object.ts` (entrada del usuario sin sanitizar enviada a `pug.compile`).
-
-![03 - Snyk Code](docs/evidencias/03-snyk-code.jpg)
-
-### 7.4. CodeQL: alertas critical y high
-*Security → Code scanning* muestra las alertas de CodeQL en `develop`: **Code injection (Critical)** en `src/quality/insecure-1-object.ts` y **Clear-text logging of sensitive information (High)** en `src/quality/insecure-2-object.ts`. El paso de gate del SARIF hace fallar el job.
-
-![04 - CodeQL alertas](docs/evidencias/04-codeql-alertas.jpg)
-
-### 7.5. Gitleaks: 5 secretos detectados
-El escaneo de secretos encuentra **5 filtraciones** (`leaks found: 5`), entre ellas el token de GitHub en `credentials.yml` (regla `github-fine-grained-pat`) y las variables `apiKey` y `githubToken` hardcodeadas en `src/index.ts` (regla `generic-api-key`).
-
-![05 - Gitleaks secretos](docs/evidencias/05-gitleaks-secretos.jpg)
-
-### 7.6. Dependabot: alertas de dependencias vulnerables
-Dependabot reporta **63 alertas abiertas** en el `package-lock.json`, incluyendo vulnerabilidades **critical** (por ejemplo, `handlebars`) y **high** (`flatted`, `tar`, entre otras).
-
-![06 - Dependabot alertas](docs/evidencias/06-dependabot-alertas.jpg)
-
-### 7.7. Docker Scout: 7 critical / 45 high en `node:18-alpine`
-La imagen `production` construida sobre **`node:18-alpine`** (versión sin soporte) presenta **7 vulnerabilidades critical y 45 high**, por lo que Docker Scout falla con `exit-code: true`.
-
-![07 - Docker Scout](docs/evidencias/07-docker-scout.jpg)
-
-### 7.8. Pull Request `develop` → `main` con merge bloqueado
-En el Pull Request hacia `main`, los checks requeridos fallan (*"Some checks were not successful"*) y el botón **"Merge pull request" queda deshabilitado**: el código inseguro no puede integrarse a la rama principal.
-
-![08 - PR a main bloqueado](docs/evidencias/08-pr-main-bloqueado.jpg)
-
-### 7.9. Ruleset `proteger-main` con los 7 checks requeridos
-Configuración del Ruleset que protege `main`, exigiendo como *required status checks* los 7 jobs del pipeline (build/pruebas, SonarCloud, Snyk, Docker Scout, CodeQL, Gitleaks y Dependency Review).
-
-![09 - Ruleset checks](docs/evidencias/09-ruleset-checks.jpg)
-
----
-
-## 🔧 8. Remediación
-
-Una vez demostrado el bloqueo, se corrigieron los hallazgos en la rama `fix/remediacion-y-informe`:
-
-| # | Problema detectado | Herramienta que lo detectó | Corrección aplicada |
-| :---: | :--- | :--- | :--- |
-| 1 | Token de GitHub en `credentials.yml` | Gitleaks, Secret Scanning | Se **eliminó** el archivo. El token debe además **revocarse** en GitHub, ya que permanece en el historial de commits. |
-| 2 | `_authToken` hardcodeado en `.npmrc` | Gitleaks | Se eliminó la línea del token. Si se necesita autenticación con GitHub Packages, debe usarse `${NODE_AUTH_TOKEN}` desde un secret. |
-| 3 | `apiKey` y `githubToken` hardcodeados en `src/index.ts` | Gitleaks, Snyk Code | Las credenciales ahora se leen desde variables de entorno (`process.env.API_KEY` y `process.env.GITHUB_TOKEN`) mediante `getConfig()`. La consulta solo se ejecuta al correr `node dist/index.js` y no al importar la librería. |
-| 4 | Código inseguro de demostración en `src/quality/` (code injection, SQL injection, XSS, credenciales) | CodeQL, Snyk Code, SonarCloud | Se **eliminó** la carpeta y su exclusión en `tsconfig.json` y `.eslintignore`. |
-| 5 | Imagen base `node:18-alpine` sin soporte (7 critical / 45 high) | Docker Scout, Dependabot (docker) | `Dockerfile`: `node:18-alpine` → **`node:22-alpine`** (LTS) en todas las etapas, `RUN apk upgrade --no-cache` para aplicar parches de Alpine y eliminación de `npm`/`npx` en la etapa `production` (no se usan en ejecución y arrastran CVEs). |
-| 6 | Dependencias de producción vulnerables (`chokidar@2` → `braces`, `decode-uri-component`, etc.) | Snyk, Dependabot | `chokidar` y `cosmiconfig` **no se usaban** en el código, por lo que se eliminaron. `tslib` pasó a `dependencies` porque el código compilado la requiere en tiempo de ejecución. Resultado: `npm audit --omit=dev` → **0 vulnerabilidades**. |
-| 7 | Cobertura de 39.6% (Quality Gate exige 80%) | SonarCloud | Se agregaron pruebas unitarias para `DateValueObject`, `src/index.ts` (`getConfig` y `fetchData`) y el caso inválido de `EnumValueObject`. Cobertura local: **98.21%** de líneas (38 pruebas, 12 suites). |
-
-### 8.1. Segunda ronda: Security Rating A en SonarCloud
-
-Tras la primera remediación, SonarCloud seguía exigiendo **Security Rating A en código nuevo** y reportaba 23 issues. Se corrigieron en la rama `fix/gates-verde`:
-
-| # | Problema detectado | Corrección aplicada | Por qué |
-| :---: | :--- | :--- | :--- |
-| 8 | Actions referenciadas por tag mutable (`@v4`, `@master`) | Todas las actions de los 5 workflows se fijaron a su **commit SHA completo**, con la versión en un comentario (por ejemplo, `actions/checkout@11d5960a… # v4.4.0`). Los SHA se obtuvieron con `git ls-remote`. SonarCloud se actualizó a `sonarqube-scan-action` **v6.0.0** (la v5 ya no tiene soporte) y Snyk de `@master` a la release **v1.0.0**. | Un tag puede moverse a otro commit en cualquier momento. Si el repositorio de una action es comprometido, un tag modificado ejecutaría código malicioso en el pipeline con acceso a los secrets (**ataque a la cadena de suministro**). Un SHA es inmutable. Dependabot (`github-actions`) sigue proponiendo las actualizaciones. |
-| 9 | API key enviada en la URL (`?api_key=…`) y respuesta externa registrada con `console.log` | `fetchData()` envía la key en el header **`x-api-key`**. Ya no se registran la respuesta ni el objeto de error; solo mensajes fijos (`'Consulta a la API completada.'`, `'Error al consultar la API.'`). Las pruebas verifican que la key no aparece en la URL y que la respuesta no se registra. | Las query strings quedan guardadas en logs de servidores, proxies e historial, lo que **filtra la credencial**. Registrar datos externos sin sanitizar permite inyección de logs y exposición de información sensible. |
-| 10 | Instalación de dependencias con scripts habilitados y fallback `\|\| npm install` | En el `Dockerfile` (etapas `builder` y `production`), el job `sonarcloud` y los workflows legado se usa **`npm ci --ignore-scripts`**, sin fallback. Se verificó localmente que `npm ci --ignore-scripts && npm run build && npm run test:coverage` funciona. | Los scripts `preinstall`/`postinstall` de cualquier dependencia (incluso transitiva) se ejecutan con los permisos del pipeline: es un vector conocido de malware en npm. El fallback `npm install` ignoraba el `package-lock.json` y podía instalar versiones no revisadas; `npm ci` instala exactamente lo bloqueado o falla. |
-| 11 | Docker Scout bloqueando por CVEs de paquetes de Alpine | En el paso `docker/scout-action` se agregó **`only-fixed: true`**. | Con `only-fixed: true` el gate bloquea todo CVE critical/high **accionable** (con versión corregida publicada), pero no detiene el pipeline por hallazgos que aún no tienen parche y que el equipo no puede remediar. Esos CVEs siguen visibles en el reporte de Scout para monitorearlos. |
-
-### 8.2. Tercera ronda: cierre de los gates
-
-| # | Problema detectado | Corrección aplicada | Por qué |
-| :---: | :--- | :--- | :--- |
-| 12 | `npm ci` fallaba en GitHub Actions y Docker (*"package.json and package-lock.json are not in sync"*) | Se regeneró el `package-lock.json` con **npm 10** (`npx -y npm@10 install --package-lock-only --ignore-scripts`) y se verificó con `npm@10 ci` en una carpeta limpia. | El lockfile se había generado con npm 11, que omite la *peer dependency* opcional `typescript` requerida por el `cosmiconfig` anidado de `semantic-release`. Node 22 (pipeline e imagen Docker) usa npm 10, que sí la exige. |
-| 13 | CVE de `musl` en la imagen `production` (**CVE-2026-107891**) | En la etapa `production` del `Dockerfile` se instala **`musl` 1.2.6-r6** (y `musl-utils`) desde el repositorio **Alpine edge** (`apk add --upgrade ... --repository=.../alpine/edge/main`). | La versión corregida solo está publicada en Alpine edge: **Alpine 3.24 todavía trae la 1.2.6-r3**, vulnerable. Como existe un arreglo, `only-fixed` lo considera accionable y el gate lo bloquea con razón; instalar el paquete parcheado elimina la vulnerabilidad sin esperar la siguiente versión de la imagen base. |
-| 14 | Job de Docker Scout fallaba al intentar comentar en el Pull Request | Se agregó **`write-comment: false`** al paso `docker/scout-action`. | Por defecto, Scout intenta publicar un comentario con el resumen en el PR, lo que requiere el permiso `pull-requests: write`. El pipeline trabaja con permisos mínimos (`contents: read`), por lo que el comentario fallaba y hacía fallar el gate por un motivo ajeno a la seguridad. El resultado del escaneo sigue disponible en el resumen del job. |
-| 15 | Falso negativo aleatorio en `differentTo.test.ts` | La prueba se corrigió igual que `equalsTo.test.ts`: el valor "distinto" se construye como `name + 'x'`, garantizando que nunca coincida con `name`. | La prueba generaba dos palabras aleatorias independientes con `WordMother`; a veces coincidían y la prueba fallaba sin que el código tuviera errores. Una prueba no determinista bloquea el pipeline sin motivo y resta confianza en los gates. |
-
----
-
-## ✅ 9. Evidencia del Pipeline Aprobado
-
-Tras la remediación, el mismo pipeline que antes bloqueaba ahora aprueba todos los gates y publica la imagen.
-
-### 9.1. Pipeline completo en verde y publicación en Docker Hub
-Ejecución #19 del pipeline tras un `push` a `develop`: **todos los jobs terminan en verde** (Build y Pruebas, SonarCloud, Snyk, GHAS y Docker Scout) y, como todos los `needs` se cumplen, el job **`Publicar en Docker Hub` se ejecuta y publica la imagen**. `Dependency Review` aparece omitido porque solo corre en Pull Requests.
-
-![10 - Pipeline aprobado](docs/evidencias/10-pipeline-aprobado.jpg)
-
-### 9.2. SonarCloud: Quality Gate *Passed*
-El Quality Gate **"Sonar way"** de `develop` pasa a **Passed**: **0 issues nuevos**, **91.3% de cobertura** en código nuevo (mínimo exigido: 80%) y 0.0% de duplicación (máximo: 3%).
-
-![11 - SonarCloud Quality Gate Passed](docs/evidencias/11-sonarcloud-quality-gate-passed.jpg)
-
-### 9.3. Pull Request `develop` → `main` habilitado para merge
-El [Pull Request #1](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/pull/1) hacia `main` muestra **"All checks have passed"** (15 exitosos, 2 omitidos) y sin conflictos: el Ruleset `proteger-main` ahora **permite el merge**, porque todos los checks requeridos están en verde.
-
-![12 - PR a main con checks OK](docs/evidencias/12-pr-main-checks-ok.jpg)
+**Declaración de uso de IA.** Se utilizó asistencia de IA para preparar código y pruebas, consultar evidencias, ejecutar operaciones autorizadas en GitHub y redactar documentación. Las cuentas citadas identifican las operaciones registradas. Cada integrante debe explicar sus decisiones y validar esta declaración según las instrucciones docentes antes de entregar.
