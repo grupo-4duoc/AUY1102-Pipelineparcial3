@@ -16,6 +16,8 @@ on:
   push:
     branches:
       - develop
+      - feature/eft-despliegue-continuo
+      - main
   pull_request:
     branches:
       - main
@@ -130,6 +132,9 @@ jobs:
   # Docker Scout: CVEs de la imagen de producción
   # -----------------------------------------------------
   docker-scout:
+    outputs:
+      image_id: ${{ steps.archive.outputs.image_id }}
+      artifact: ${{ steps.archive.outputs.artifact }}
     name: Docker Scout (imagen production)
     needs: build-test
     runs-on: ubuntu-latest
@@ -147,6 +152,16 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
+      - name: Configurar tags y metadatos de Docker
+        id: meta
+        uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5.10.0
+        with:
+          images: ${{ secrets.DOCKERHUB_USERNAME }}/auy1102-pipeline
+          tags: |
+            type=raw,value=latest
+            type=sha,format=short
+            type=ref,event=branch
+
       - name: Construir imagen target production (local, sin publicar)
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
@@ -155,6 +170,7 @@ jobs:
           load: true
           push: false
           tags: auy1102-pipeline:scan
+          labels: ${{ steps.meta.outputs.labels }}
 
       # only-fixed: bloquea solo CVEs critical/high que YA tienen versión corregida.
       # Los CVEs sin parche disponible (p. ej. musl de Alpine) no son accionables.
@@ -168,14 +184,36 @@ jobs:
           exit-code: true
           write-comment: false
 
+      - name: Guardar la imagen aprobada por Scout
+        id: archive
+        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop')
+        run: |
+          image_id=$(docker image inspect --format '{{.Id}}' auy1102-pipeline:scan)
+          docker save -o "$RUNNER_TEMP/production.tar" auy1102-pipeline:scan
+          echo "image_id=$image_id" >> "$GITHUB_OUTPUT"
+          echo "artifact=scanned-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+
+      - name: Transferir la imagen al job de publicación
+        if: steps.archive.outcome == 'success'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ${{ steps.archive.outputs.artifact }}
+          path: ${{ runner.temp }}/production.tar
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+
   # -----------------------------------------------------
   # Publicación en Docker Hub: SOLO si todos los gates pasan
-  # y SOLO en push a develop o ejecución manual (no en PR)
+  # Solo para push o ejecución manual en develop y main.
   # -----------------------------------------------------
   publish:
+    outputs:
+      digest: ${{ steps.publish_image.outputs.digest }}
+      image_id: ${{ needs.docker-scout.outputs.image_id }}
     name: Publicar en Docker Hub
     needs: [build-test, sonarcloud, snyk, ghas, docker-scout]
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop')
     runs-on: ubuntu-latest
     steps:
       - name: Verificar que existan los secrets de Docker Hub
@@ -191,11 +229,19 @@ jobs:
       - name: Checkout del repositorio
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - name: Configurar QEMU
-        uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3.7.0
+      - name: Recuperar imagen de esta ejecución
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: ${{ needs.docker-scout.outputs.artifact }}
+          path: ${{ runner.temp }}/scanned
 
-      - name: Configurar Docker Buildx
-        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+      - name: Verificar identidad antes de publicar
+        env:
+          EXPECTED_ID: ${{ needs.docker-scout.outputs.image_id }}
+        run: |
+          docker load -i "$RUNNER_TEMP/scanned/production.tar"
+          actual=$(docker image inspect --format '{{.Id}}' auy1102-pipeline:scan)
+          [[ -n "$EXPECTED_ID" && "$actual" == "$EXPECTED_ID" ]]
 
       - name: Iniciar sesión en Docker Hub
         uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
@@ -213,11 +259,108 @@ jobs:
             type=sha,format=short
             type=ref,event=branch
 
-      - name: Construir imagen production y publicar en Docker Hub
-        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+      - name: Publicar la imagen verificada sin reconstruirla
+        id: publish_image
+        shell: bash
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+          IMAGE_ID: ${{ needs.docker-scout.outputs.image_id }}
+        run: |
+          digest=''
+          while IFS= read -r tag; do
+            [[ -n "$tag" ]] || continue
+            docker tag "$IMAGE_ID" "$tag"
+            current=$(docker push "$tag" | awk '/digest: sha256:/ {print $3}')
+            [[ "$current" =~ ^sha256:[0-9a-f]{64}$ ]]
+            [[ -z "$digest" || "$digest" == "$current" ]]
+            digest="$current"
+          done <<< "$TAGS"
+          [[ -n "$digest" ]]
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+
+  deploy-production:
+    name: Producción simulada y aceptación
+    needs: publish
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.publish.result == 'success'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 10
+    env:
+      DIGEST: ${{ needs.publish.outputs.digest }}
+      CONTAINER: auy1102-${{ github.run_id }}-${{ github.run_attempt }}
+      BASE_URL: http://127.0.0.1:3000
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          context: .
-          target: production
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
+          persist-credentials: false
+
+      - name: Registrar versión
+        run: |
+          mkdir -p evidence
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || exit 1
+          printf 'commit=%s\ndigest=%s\n' "$GITHUB_SHA" "$DIGEST" > evidence/version.txt
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Descargar e iniciar la imagen publicada
+        env:
+          EXPECTED_ID: ${{ needs.publish.outputs.image_id }}
+          REPOSITORY: ${{ secrets.DOCKERHUB_USERNAME }}/auy1102-pipeline
+        run: |
+          image="$REPOSITORY@$DIGEST"
+          docker pull "$image"
+          actual=$(docker image inspect --format '{{.Id}}' "$image")
+          [[ -n "$EXPECTED_ID" && "$actual" == "$EXPECTED_ID" ]]
+          echo "image_id=$actual" >> evidence/version.txt
+          docker run -d --name "$CONTAINER" -p 127.0.0.1:3000:3000 "$image"
+
+      - name: Esperar la disponibilidad del servicio
+        run: |
+          for attempt in {1..30}; do
+            if curl -fsS --max-time 2 "$BASE_URL/health" > /dev/null; then
+              echo "Servicio disponible en intento $attempt" | tee evidence/health.txt
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Servicio no disponible" | tee evidence/health.txt
+          exit 1
+
+      - name: Ejecutar pruebas de aceptación
+        shell: bash
+        run: |
+          set -eo pipefail
+          bash scripts/acceptance-tests.sh 2>&1 | tee evidence/acceptance.log
+
+      - name: Recoger logs del servicio
+        if: always()
+        run: |
+          mkdir -p evidence
+          if docker container inspect "$CONTAINER" > /dev/null 2>&1; then
+            docker logs --timestamps "$CONTAINER" > evidence/container.log 2>&1
+          else
+            echo "Contenedor no creado" > evidence/container.log
+          fi
+
+      - name: Eliminar contenedor temporal
+        if: always()
+        run: |
+          if docker container inspect "$CONTAINER" > /dev/null 2>&1; then
+            docker rm -f "$CONTAINER"
+          fi
+
+      - name: Guardar evidencias
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: production-${{ github.run_id }}-${{ github.run_attempt }}
+          path: evidence/
+          if-no-files-found: error
+          retention-days: 14
