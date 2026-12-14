@@ -22,11 +22,14 @@ Se aplica **Semantic Versioning 2.0.0** (`MAJOR.MINOR.PATCH`) junto a **Conventi
 - `MINOR` (`0.Y.0`): nuevas funcionalidades compatibles hacia atrás (`feat:`).
 - `PATCH` (`0.0.Z`): correcciones de errores o hotfixes compatibles (`fix:` / `hotfix/*`).
 
-## 3. Parte 4: Despliegue Seguro y Continuo en Producción Simulada
+## 3. Despliegue seguro en producción simulada
 
-1. **Servicio HTTP (`src/server.ts`):** Expone `GET /`, `GET /health` y `GET /compare?a=X&b=Y` reutilizando `NumberValueObject`, validado con pruebas unitarias (`test/server.test.ts`).
-2. **Trazabilidad por digest inmutable:** `docker-scout` exporta `production.tar`; `publish` verifica el `image_id` sin reconstruir la imagen y publica el `sha256` digest exacto en Docker Hub; `deploy-production` descarga únicamente esa imagen inmutable (`$REPOSITORY@$DIGEST`) y vuelve a verificar su `image_id`.
-3. **Pruebas de aceptación (`scripts/acceptance-tests.sh`):** Tras levantar el contenedor productivo en `http://127.0.0.1:3000` y validar `/health`, se ejecutan 5 casos HTTP de aceptación (`/health`, `/`, `/compare?a=10&b=5`, error `400` y error `404`), guardando evidencias en el artifact `production-<run_id>-<attempt>`.
-4. **Políticas de aprobación en GitHub:**
-   - **Environment `production`:** configurado con *Required reviewers* (revisión y aprobación manual obligatoria antes de ejecutar `deploy-production`) y restringido únicamente a la rama `main`.
-   - **Ruleset `proteger-main`:** exige Pull Request con revisión aprobada y los 7 status checks obligatorios en verde antes del merge.
+La versión [v1.0.0](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/releases/tag/v1.0.0) ejecutaba las pruebas HTTP después de la autorización. El [hotfix #38](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/pull/38) añadió una validación independiente antes de solicitarla. La versión [v1.0.1](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/releases/tag/v1.0.1) conserva además las comprobaciones posteriores.
+
+1. `publish` recibe la imagen aprobada por Scout y comunica el digest de Docker Hub y el ID de la imagen.
+2. En un push a `main`, `acceptance-tests` descarga por digest, verifica el ID, espera disponibilidad y ejecuta los cinco casos sobre un contenedor temporal.
+3. `deploy-production` requiere éxito de ambos jobs. Una prueba fallida impide solicitar autorización. Esta propiedad se verificó en el código. La ejecución documentada fue exitosa.
+4. `production` admite solo `main` y requiere un revisor. En la [ejecución definitiva](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/actions/runs/49366661090) autorizó Abraham Ravelo tras la integración de Simón Lagos. La configuración permite autoaprobación y bypass administrativo.
+5. Un nuevo runner inicia la misma imagen, repite las pruebas y elimina el contenedor. Ambos jobs conservan registros por separado.
+
+[Índice de evidencias](../README.md#evidencias-para-la-evaluación) · [Resultados técnicos](RESULTADOS_EFT.md) · [Guía original en el tag](https://github.com/grupo-4duoc/AUY1102-Pipelineparcial3/blob/v1.0.1/docs/BRANCHING_Y_DESPLIEGUE.md)
